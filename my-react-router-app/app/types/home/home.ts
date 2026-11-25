@@ -1,4 +1,4 @@
-import type { TempCategory } from "~/types";
+import type { TempCategory, TempMovieType } from "~/types";
 
 export interface HomeMovie {
   id: number;
@@ -26,7 +26,10 @@ export interface HomeMovie {
   created: string;
   updated: string;
   type_id: number;
+  movie_type: TempMovieType;
   category_id: number;
+  category: TempCategory;
+  tags:[];
 }
 
 export interface HomeCategoryItem {

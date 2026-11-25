@@ -17,7 +17,7 @@ export interface TempMovie {
     content: string
     years: string
     src: number
-    status: number
+    status: string
     level: number
     hd: string
     view: number

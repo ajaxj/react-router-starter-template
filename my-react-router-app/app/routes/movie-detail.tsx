@@ -3,7 +3,7 @@ import type { Route } from "./+types/movie-detail";
 
 import ShowCard from "~/components/show-card";
 import {API_ENDPOINTS} from "~/lib/api";
-import type {CategoryItem, TempMovie} from "~/types";
+import type {CategoryItem, MovieDetail, TempMovie} from "~/types";
 
 
 const showInfo = {
@@ -83,9 +83,9 @@ const recentUpdates = [
 export async function loader({ params }: Route.LoaderArgs) {
 
     const res = await fetch(`${API_ENDPOINTS.MOVIE_DETAIL}/${params.id}`);
-    const json: TempMovie = await res.json();
+    const json: MovieDetail = await res.json();
 
-
+    console.log(json)
 
     //延时3秒
     // await new Promise(resolve => setTimeout(resolve, 3000));
@@ -150,7 +150,7 @@ function EpisodeList({ episodes, label }: { episodes: { n: number; href: string 
 export default function MovieDetail({loaderData,
                                     }: Route.ComponentProps) {
 
-    const data = loaderData
+    const {movie, temp_tv_res} = loaderData
 
 
     const [downloadTab, setDownloadTab] = useState<"magnet" | "pan" | "quark">("magnet");
@@ -174,7 +174,7 @@ export default function MovieDetail({loaderData,
                 <span className="mx-1">›</span>
                 <a href="#" className="hover:text-[#ef4444] dark:hover:text-red-400">魔幻/科幻</a>
                 <span className="mx-1">›</span>
-                <span className="text-gray-700 dark:text-gray-200">{showInfo.title}</span>
+                <span className="text-gray-700 dark:text-gray-200">{movie.title}</span>
             </div>
 
             <main className="container mx-auto px-2 pt-3 sm:px-4 sm:pt-4">
@@ -182,25 +182,25 @@ export default function MovieDetail({loaderData,
                     <div className="flex flex-col gap-4 sm:flex-row">
                         <div className="mx-auto w-full max-w-[160px] flex-shrink-0 sm:mx-0 sm:w-[25%]">
                             <img
-                                src={showInfo.poster}
-                                alt={showInfo.title}
+                                src={movie.img}
+                                alt={movie.title}
                                 className="aspect-[5/7] w-full rounded-lg object-cover shadow"
                             />
                         </div>
 
                         <div className="flex-1">
                             <h1 className="mb-2 text-xl font-bold text-gray-800 dark:text-gray-100 sm:text-2xl">
-                                {data.title}
-                                <span className="ml-2 text-base font-normal text-gray-500 dark:text-gray-400">({showInfo.year})</span>
+                                {movie.title}
+                                <span className="ml-2 text-base font-normal text-gray-500 dark:text-gray-400">({movie.years})</span>
                             </h1>
                             <ul className="space-y-0.5">
-                                <InfoRow label="原名" value={data.original_name} />
-                                <InfoRow label="别名" value={data.alias_name} />
-                                <InfoRow label="状态" value={data.status} highlight />
-                                <InfoRow label="主演" value={data.actors} />
-                                <InfoRow label="导演" value={data.director} />
-                                <InfoRow label="首播日期" value={data.finished} />
-                                <InfoRow label="更新周期" value={showInfo.updateCycle} />
+                                <InfoRow label="原名" value={movie.original_name} />
+                                <InfoRow label="别名" value={movie.alias_name} />
+                                <InfoRow label="状态" value={movie.status} highlight />
+                                <InfoRow label="主演" value={movie.actors} />
+                                <InfoRow label="导演" value={movie.director} />
+                                <InfoRow label="首播日期" value={movie.finished} />
+                                <InfoRow label="更新周期" value={movie.updated} />
                                 <InfoRow
                                     label="小分类"
                                     value={
@@ -213,16 +213,25 @@ export default function MovieDetail({loaderData,
                     </span>
                                     }
                                 />
-                                <InfoRow label="字幕组" value={data.subtitle_group} />
-                                <InfoRow label="电视台" value={data.tv_station} />
-                                <InfoRow label="更新" value={data.updated} />
+                                <InfoRow label="字幕组" value={movie.subtitle_group} />
+                                <InfoRow label="电视台" value={movie.tv_station} />
+                                <InfoRow label="更新" value={movie.updated} />
                             </ul>
                         </div>
                     </div>
                 </div>
 
-                <EpisodeList label="云播" episodes={episodes} />
-                <EpisodeList label="云播二" episodes={episodes} />
+                {Object.entries(temp_tv_res).map(([label, items]) => (
+                    <EpisodeList
+                        key={label}
+                        label={label}
+                        episodes={items.map((item, i) => ({
+                            n: parseInt(item.title.replace(/\D/g, ""), 10) || i + 1,
+                            href: item.fetch_url,
+                        }))}
+                    />
+                ))}
+                {/*<EpisodeList label="云播二" episodes={episodes} />*/}
 
                 <div className="mt-3 rounded-lg bg-white p-3 shadow-sm dark:bg-gray-800 sm:mt-4 sm:p-4">
                     <div className="mb-3 flex flex-wrap gap-1 border-b border-gray-100 pb-2 dark:border-gray-700">
