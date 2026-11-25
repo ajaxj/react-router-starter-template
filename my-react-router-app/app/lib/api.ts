@@ -21,7 +21,8 @@ export const API_ENDPOINTS = {
 
 
     //site http://127.0.0.1:2766/site/home
-    HOME_MOVIE_LIST : `${API_BASE_URL}/site`,
+    HOME_MOVIE_LIST : `${API_BASE_URL}/site/home`,
+    HOME_MOVIE_DETAIL : `${API_BASE_URL}/site/movie`,
     // TEMP_TAGS: `${API_BASE_URL}/v1/temp/tags`,
     // TEMP_MOVIES: `${API_BASE_URL}/v1/temp/movies`,
     // TEMP_TV_RES: `${API_BASE_URL}/v1/temp/tv/res`,
