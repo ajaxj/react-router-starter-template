@@ -1,0 +1,6 @@
+
+
+根据 http://127.0.0.1:42106/site/home 接口，
+完成home.tsx中  categorySections的渲染
+
+

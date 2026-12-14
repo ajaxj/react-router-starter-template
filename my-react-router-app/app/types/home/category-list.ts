@@ -1,10 +1,10 @@
-import type {HomeMovie, TempCategory, TempMovieType} from "~/types";
+import type {HomeMovie, TempCategory, TempMovie, TempMovieType} from "~/types";
 
 
 export interface CategoryItem {
     category: TempCategory;
+    category_list: TempCategory[];
     movie_list: HomeMovie[];
-    movie_type_list: TempMovieType[];
 }
 
 export interface CategoryPage {

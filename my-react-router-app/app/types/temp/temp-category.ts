@@ -1,3 +1,5 @@
+import type {Tag} from "~/types";
+
 export interface TempCategory {
     id: number
     name: string
@@ -13,6 +15,7 @@ export interface TempCategory {
     total: number
     created: string
     updated: string
+    tags?: Tag[]
 }
 
 export interface TempCategoryPage {

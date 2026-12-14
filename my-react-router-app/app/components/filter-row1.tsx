@@ -1,4 +1,4 @@
-import type {TempMovieType} from "~/types";
+import type {Tag, TempMovieType} from "~/types";
 
 export default function FilterRow1({
                                       label,
@@ -7,7 +7,7 @@ export default function FilterRow1({
                                       onSelect,
                                   }: {
     label: string;
-    items: TempMovieType[];
+    items: Tag[];
     activeIndex: number;
     onSelect?: (index: number) => void;
 }) {
