@@ -1,21 +1,34 @@
 import type {Route} from "./+types/category-list";
 import {API_ENDPOINTS} from "~/lib/api";
 import type {CategoryItem, Tag} from "~/types";
-import {useEffect, useState} from "react";
+import {useState} from "react";
+import {Link, redirect, useSearchParams} from "react-router";
 import FilterRow from "~/components/filter-row";
 import ShowCard1 from "~/components/show-card1";
 import FilterRow1 from "~/components/filter-row1";
 
 
 const PAGE_SIZE = 60;
-const FETCH_ALL_SIZE = 100000;
+const FETCH_ALL_SIZE = 5000;
 
 type CategoryListData = CategoryItem & {
     totalItems: number;
     totalPages: number;
+    currentPage: number;
+    canonical: string;
+    prevHref: string | null;
+    nextHref: string | null;
 };
 
-export async function loader({ params }: Route.LoaderArgs) {
+function parsePageParam(raw: string | null): number {
+    const n = Number(raw);
+    if (!Number.isFinite(n) || n < 1) return 1;
+    return Math.floor(n);
+}
+
+export async function loader({ request, params }: Route.LoaderArgs) {
+    const url = new URL(request.url);
+    const requestedPage = parsePageParam(url.searchParams.get("page"));
 
     const res = await fetch(
         `${API_ENDPOINTS.HOME_BY_CATEGORY_MOVIE_LIST_}/${params.name}?size=${FETCH_ALL_SIZE}`,
@@ -25,10 +38,71 @@ export async function loader({ params }: Route.LoaderArgs) {
     const allMovies = json.movie_list ?? [];
     const totalItems = allMovies.length;
     const totalPages = Math.max(1, Math.ceil(totalItems / PAGE_SIZE));
+    const currentPage = Math.min(requestedPage, totalPages);
 
-    //延时3秒
-    // await new Promise(resolve => setTimeout(resolve, 3000));
-    return { ...json, movie_list: allMovies, totalItems, totalPages } as CategoryListData;
+    const normalizedSp = new URLSearchParams(url.searchParams);
+    if (currentPage <= 1) normalizedSp.delete("page");
+    else normalizedSp.set("page", String(currentPage));
+    const normalizedQs = normalizedSp.toString();
+    if (normalizedQs !== url.searchParams.toString()) {
+        throw redirect(
+            normalizedQs ? `${url.pathname}?${normalizedQs}` : url.pathname,
+            301,
+        );
+    }
+
+    const startIdx = (currentPage - 1) * PAGE_SIZE;
+    const pagedMovies = allMovies.slice(startIdx, startIdx + PAGE_SIZE);
+
+    const buildPageUrl = (page: number) => {
+        const sp = new URLSearchParams(url.searchParams);
+        if (page <= 1) sp.delete("page");
+        else sp.set("page", String(page));
+        const qs = sp.toString();
+        return qs ? `${url.origin}${url.pathname}?${qs}` : `${url.origin}${url.pathname}`;
+    };
+
+    return {
+        ...json,
+        movie_list: pagedMovies,
+        totalItems,
+        totalPages,
+        currentPage,
+        canonical: buildPageUrl(currentPage),
+        prevHref: currentPage > 1 ? buildPageUrl(currentPage - 1) : null,
+        nextHref: currentPage < totalPages ? buildPageUrl(currentPage + 1) : null,
+    } as CategoryListData;
+}
+
+export function meta({ loaderData, params }: Route.MetaArgs): Route.MetaDescriptors {
+    const data = loaderData as CategoryListData | undefined;
+    const categoryName = data?.category?.name ?? params.name ?? "";
+    const page = data?.currentPage ?? 1;
+    const totalPages = data?.totalPages ?? 1;
+    const totalItems = data?.totalItems ?? 0;
+
+    const descriptors: Route.MetaDescriptors = [
+        {
+            title:
+                page > 1
+                    ? `${categoryName} - 第${page}页 - 美剧天堂`
+                    : `${categoryName} - 美剧天堂`,
+        },
+        {
+            name: "description",
+            content: `美剧天堂${categoryName}分类，第${page}/${totalPages}页，共${totalItems}部高清美剧资源，提供在线观看与下载。`,
+        },
+    ];
+    if (data?.canonical) {
+        descriptors.push({ tagName: "link", rel: "canonical", href: data.canonical });
+    }
+    if (data?.prevHref) {
+        descriptors.push({ tagName: "link", rel: "prev", href: data.prevHref });
+    }
+    if (data?.nextHref) {
+        descriptors.push({ tagName: "link", rel: "next", href: data.nextHref });
+    }
+    return descriptors;
 }
 
 
@@ -75,32 +149,27 @@ export default function CategoryList({loaderData,
     const data = loaderData as CategoryListData;
 
     const [sortTab, setSortTab] = useState<"latest" | "hot">("latest");
-    const [currentPage, setCurrentPage] = useState(1);
+    const [searchParams] = useSearchParams();
 
+    const currentPage = data.currentPage;
     const totalPages = data.totalPages;
     const totalItems = data.totalItems;
 
-    useEffect(() => {
-        setCurrentPage(1);
-    }, [params.name]);
-
-    const safePage = Math.min(Math.max(1, currentPage), totalPages);
-    const startIdx = (safePage - 1) * PAGE_SIZE;
-    const pagedMovies = data.movie_list.slice(startIdx, startIdx + PAGE_SIZE);
-    const pageItems = buildPageItems(safePage, totalPages);
-
-    const goToPage = (page: number) => {
-        if (page < 1 || page > totalPages || page === safePage) return;
-        setCurrentPage(page);
-        window.scrollTo({ top: 0, behavior: "smooth" });
+    const pageHref = (page: number) => {
+        const sp = new URLSearchParams(searchParams);
+        if (page <= 1) sp.delete("page");
+        else sp.set("page", String(page));
+        const qs = sp.toString();
+        return qs ? `/category/${params.name}?${qs}` : `/category/${params.name}`;
     };
+
+    const pageItems = buildPageItems(currentPage, totalPages);
 
     const handleScrollTop = () => {
         window.scrollTo({ top: 0, behavior: "smooth" });
     };
 
-    const activeCategory = data.category_list?.find((c) => c.id === data.category.id);
-    const tags: Tag[] = [{ id: 0, name: "全部" }, ...(activeCategory?.tags ?? [])];
+    const tags: Tag[] = [{ id: 0, name: "全部" }, ...(data.category?.tags ?? [])];
 
     const pageBtnClass = (active: boolean, disabled: boolean) =>
         `mx-0.5 rounded px-2.5 py-1.5 text-xs transition-colors sm:mx-1 sm:px-3.5 sm:text-sm ${
@@ -147,29 +216,25 @@ export default function CategoryList({loaderData,
                     </div>
 
                     <ul className="grid grid-cols-3 gap-0 sm:grid-cols-4 md:grid-cols-5 lg:grid-cols-6">
-                        {pagedMovies.map((show: import("~/types/home/home").HomeMovie) => (
+                        {data.movie_list.map((show: import("~/types/home/home").HomeMovie) => (
                             <ShowCard1 key={show.id} show={show} />
                         ))}
                     </ul>
 
                     <div className="mt-4 mb-4 flex flex-wrap items-center justify-center gap-1 text-center sm:mt-5 sm:mb-5 sm:gap-0">
             <span className="hidden w-full text-xs text-gray-500 dark:text-gray-400 sm:mb-2 sm:w-auto sm:mr-2 sm:text-sm">
-              共{totalItems}部 {safePage}/{totalPages}
+              共{totalItems}部 {currentPage}/{totalPages}
             </span>
-                        <button
-                            onClick={() => goToPage(1)}
-                            disabled={safePage === 1}
-                            className={pageBtnClass(false, safePage === 1)}
-                        >
-                            首页
-                        </button>
-                        <button
-                            onClick={() => goToPage(safePage - 1)}
-                            disabled={safePage === 1}
-                            className={pageBtnClass(false, safePage === 1)}
-                        >
-                            上一页
-                        </button>
+                        {currentPage === 1 ? (
+                            <span className={pageBtnClass(false, true)}>首页</span>
+                        ) : (
+                            <Link to={pageHref(1)} className={pageBtnClass(false, false)}>首页</Link>
+                        )}
+                        {currentPage === 1 ? (
+                            <span className={pageBtnClass(false, true)}>上一页</span>
+                        ) : (
+                            <Link to={pageHref(currentPage - 1)} className={pageBtnClass(false, false)}>上一页</Link>
+                        )}
                         {pageItems.map((item, idx) =>
                             item === "..." ? (
                                 <span
@@ -178,30 +243,34 @@ export default function CategoryList({loaderData,
                                 >
                                     ...
                                 </span>
-                            ) : (
-                                <button
+                            ) : item === currentPage ? (
+                                <span
                                     key={item}
-                                    onClick={() => goToPage(item)}
-                                    className={pageBtnClass(item === safePage, false)}
+                                    className={pageBtnClass(true, false)}
+                                    aria-current="page"
                                 >
                                     {item}
-                                </button>
+                                </span>
+                            ) : (
+                                <Link
+                                    key={item}
+                                    to={pageHref(item)}
+                                    className={pageBtnClass(false, false)}
+                                >
+                                    {item}
+                                </Link>
                             ),
                         )}
-                        <button
-                            onClick={() => goToPage(safePage + 1)}
-                            disabled={safePage === totalPages}
-                            className={pageBtnClass(false, safePage === totalPages)}
-                        >
-                            下一页
-                        </button>
-                        <button
-                            onClick={() => goToPage(totalPages)}
-                            disabled={safePage === totalPages}
-                            className={pageBtnClass(false, safePage === totalPages)}
-                        >
-                            尾页
-                        </button>
+                        {currentPage === totalPages ? (
+                            <span className={pageBtnClass(false, true)}>下一页</span>
+                        ) : (
+                            <Link to={pageHref(currentPage + 1)} className={pageBtnClass(false, false)}>下一页</Link>
+                        )}
+                        {currentPage === totalPages ? (
+                            <span className={pageBtnClass(false, true)}>尾页</span>
+                        ) : (
+                            <Link to={pageHref(totalPages)} className={pageBtnClass(false, false)}>尾页</Link>
+                        )}
                     </div>
                 </div>
             </main>

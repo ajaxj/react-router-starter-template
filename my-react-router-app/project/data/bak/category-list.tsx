@@ -1,23 +1,34 @@
 import type {Route} from "./+types/category-list";
 import {API_ENDPOINTS} from "~/lib/api";
-import type {CategoryPage} from "~/types";
-import {useState} from "react";
+import type {CategoryItem, Tag} from "~/types";
+import {useEffect, useState} from "react";
 import FilterRow from "~/components/filter-row";
 import ShowCard1 from "~/components/show-card1";
 import FilterRow1 from "~/components/filter-row1";
 
 
+const PAGE_SIZE = 60;
+const FETCH_ALL_SIZE = 100000;
+
+type CategoryListData = CategoryItem & {
+    totalItems: number;
+    totalPages: number;
+};
 
 export async function loader({ params }: Route.LoaderArgs) {
 
-    const res = await fetch(`${API_ENDPOINTS.HOME_BY_CATEGORY_MOVIE_LIST_}/${params.name}`);
-    const json: CategoryPage = await res.json();
+    const res = await fetch(
+        `${API_ENDPOINTS.HOME_BY_CATEGORY_MOVIE_LIST_}/${params.name}?size=${FETCH_ALL_SIZE}`,
+    );
+    const json: CategoryItem = await res.json();
 
-
+    const allMovies = json.movie_list ?? [];
+    const totalItems = allMovies.length;
+    const totalPages = Math.max(1, Math.ceil(totalItems / PAGE_SIZE));
 
     //延时3秒
     // await new Promise(resolve => setTimeout(resolve, 3000));
-    return json
+    return { ...json, movie_list: allMovies, totalItems, totalPages } as CategoryListData;
 }
 
 
@@ -41,22 +52,64 @@ const years = [
     "2015", "2014", "2013", "2012", "90后", "80后", "更早",
 ];
 
+function buildPageItems(current: number, total: number): (number | "...")[] {
+    const items: (number | "...")[] = [1];
+    if (total <= 1) return items;
+
+    const delta = 2;
+    const left = Math.max(2, current - delta);
+    const right = Math.min(total - 1, current + delta);
+
+    if (left > 2) items.push("...");
+    for (let i = left; i <= right; i++) items.push(i);
+    if (right < total - 1) items.push("...");
+    items.push(total);
+    return items;
+}
 
 export default function CategoryList({loaderData,
                                          actionData,
                                          params,
                                          matches,
                                      }: Route.ComponentProps) {
-    const data = loaderData;
+    const data = loaderData as CategoryListData;
 
     const [sortTab, setSortTab] = useState<"latest" | "hot">("latest");
     const [currentPage, setCurrentPage] = useState(1);
-    const totalPages = 34;
-    const totalItems = 997;
+
+    const totalPages = data.totalPages;
+    const totalItems = data.totalItems;
+
+    useEffect(() => {
+        setCurrentPage(1);
+    }, [params.name]);
+
+    const safePage = Math.min(Math.max(1, currentPage), totalPages);
+    const startIdx = (safePage - 1) * PAGE_SIZE;
+    const pagedMovies = data.movie_list.slice(startIdx, startIdx + PAGE_SIZE);
+    const pageItems = buildPageItems(safePage, totalPages);
+
+    const goToPage = (page: number) => {
+        if (page < 1 || page > totalPages || page === safePage) return;
+        setCurrentPage(page);
+        window.scrollTo({ top: 0, behavior: "smooth" });
+    };
 
     const handleScrollTop = () => {
         window.scrollTo({ top: 0, behavior: "smooth" });
     };
+
+    const activeCategory = data.category_list?.find((c) => c.id === data.category.id);
+    const tags: Tag[] = [{ id: 0, name: "全部" }, ...(activeCategory?.tags ?? [])];
+
+    const pageBtnClass = (active: boolean, disabled: boolean) =>
+        `mx-0.5 rounded px-2.5 py-1.5 text-xs transition-colors sm:mx-1 sm:px-3.5 sm:text-sm ${
+            active
+                ? "bg-[#ef4444] text-white dark:bg-red-600"
+                : disabled
+                    ? "cursor-not-allowed bg-[#f9f9f9] text-gray-300 dark:bg-gray-700 dark:text-gray-600"
+                    : "bg-[#f9f9f9] text-gray-600 hover:bg-[#ef4444] hover:text-white dark:bg-gray-700 dark:text-gray-300 dark:hover:bg-red-600"
+        }`;
 
 
     return (
@@ -64,8 +117,7 @@ export default function CategoryList({loaderData,
             <main className="container mx-auto px-2 pt-3 sm:px-4 sm:pt-4">
                 <div className="rounded-lg bg-white p-3 shadow-sm dark:bg-gray-800 sm:p-4">
                     <FilterRow label="分类" items={categories} activeIndex={0} />
-                    {/*<FilterRow label="类型" items={genres} activeIndex={0} />*/}
-                    <FilterRow1 label="类型" items={data.movie_type_list} activeIndex={0} />
+                    <FilterRow1 label="类型" items={tags} activeIndex={0} />
                     <FilterRow label="地区" items={regions} activeIndex={0} />
                     <FilterRow label="年代" items={years} activeIndex={0} />
                 </div>
@@ -95,38 +147,59 @@ export default function CategoryList({loaderData,
                     </div>
 
                     <ul className="grid grid-cols-3 gap-0 sm:grid-cols-4 md:grid-cols-5 lg:grid-cols-6">
-                        {data.movie_list.map((show: import("~/types/home/home").HomeMovie) => (
-                            <ShowCard1 key={show.title} show={show} />
+                        {pagedMovies.map((show: import("~/types/home/home").HomeMovie) => (
+                            <ShowCard1 key={show.id} show={show} />
                         ))}
                     </ul>
 
                     <div className="mt-4 mb-4 flex flex-wrap items-center justify-center gap-1 text-center sm:mt-5 sm:mb-5 sm:gap-0">
             <span className="hidden w-full text-xs text-gray-500 dark:text-gray-400 sm:mb-2 sm:w-auto sm:mr-2 sm:text-sm">
-              共{totalItems}部 {currentPage}/{totalPages}
+              共{totalItems}部 {safePage}/{totalPages}
             </span>
-                        <button className="mx-0.5 rounded bg-[#f9f9f9] px-2.5 py-1.5 text-xs text-gray-600 hover:bg-[#ef4444] hover:text-white dark:bg-gray-700 dark:text-gray-300 dark:hover:bg-red-600 sm:mx-1 sm:px-3.5 sm:text-sm">
+                        <button
+                            onClick={() => goToPage(1)}
+                            disabled={safePage === 1}
+                            className={pageBtnClass(false, safePage === 1)}
+                        >
                             首页
                         </button>
-                        <button className="mx-0.5 rounded bg-[#f9f9f9] px-2.5 py-1.5 text-xs text-gray-600 hover:bg-[#ef4444] hover:text-white dark:bg-gray-700 dark:text-gray-300 dark:hover:bg-red-600 sm:mx-1 sm:px-3.5 sm:text-sm">
+                        <button
+                            onClick={() => goToPage(safePage - 1)}
+                            disabled={safePage === 1}
+                            className={pageBtnClass(false, safePage === 1)}
+                        >
                             上一页
                         </button>
-                        {[1, 2, 3, 4].map((page) => (
-                            <button
-                                key={page}
-                                onClick={() => setCurrentPage(page)}
-                                className={`mx-0.5 rounded px-2.5 py-1.5 text-xs sm:mx-1 sm:px-3.5 sm:text-sm ${
-                                    page === currentPage
-                                        ? "bg-[#ef4444] text-white dark:bg-red-600"
-                                        : "bg-[#f9f9f9] text-gray-600 hover:bg-[#ef4444] hover:text-white dark:bg-gray-700 dark:text-gray-300 dark:hover:bg-red-600"
-                                }`}
-                            >
-                                {page}
-                            </button>
-                        ))}
-                        <button className="mx-0.5 rounded bg-[#f9f9f9] px-2.5 py-1.5 text-xs text-gray-600 hover:bg-[#ef4444] hover:text-white dark:bg-gray-700 dark:text-gray-300 dark:hover:bg-red-600 sm:mx-1 sm:px-3.5 sm:text-sm">
+                        {pageItems.map((item, idx) =>
+                            item === "..." ? (
+                                <span
+                                    key={`ellipsis-${idx}`}
+                                    className="mx-0.5 px-1 text-xs text-gray-400 dark:text-gray-500 sm:mx-1 sm:text-sm"
+                                >
+                                    ...
+                                </span>
+                            ) : (
+                                <button
+                                    key={item}
+                                    onClick={() => goToPage(item)}
+                                    className={pageBtnClass(item === safePage, false)}
+                                >
+                                    {item}
+                                </button>
+                            ),
+                        )}
+                        <button
+                            onClick={() => goToPage(safePage + 1)}
+                            disabled={safePage === totalPages}
+                            className={pageBtnClass(false, safePage === totalPages)}
+                        >
                             下一页
                         </button>
-                        <button className="mx-0.5 rounded bg-[#f9f9f9] px-2.5 py-1.5 text-xs text-gray-600 hover:bg-[#ef4444] hover:text-white dark:bg-gray-700 dark:text-gray-300 dark:hover:bg-red-600 sm:mx-1 sm:px-3.5 sm:text-sm">
+                        <button
+                            onClick={() => goToPage(totalPages)}
+                            disabled={safePage === totalPages}
+                            className={pageBtnClass(false, safePage === totalPages)}
+                        >
                             尾页
                         </button>
                     </div>
