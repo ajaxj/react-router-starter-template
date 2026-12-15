@@ -108,8 +108,9 @@ export default function Header({ dark, onToggle, activeItem }: HeaderProps) {
           <ul className="flex flex-col">
             {items.map((item) => (
               <li key={item.name} className="border-b border-gray-50 last:border-b-0 dark:border-gray-700">
-                <a
-                  href={item.href}
+                <Link
+                  to={item.href}
+                  onClick={() => setMobileMenuOpen(false)}
                   className={`block px-4 py-3 text-sm transition-colors ${
                     item.active
                       ? "bg-[#fdf2f2] text-[#ef4444] dark:bg-red-900/40 dark:text-red-400"
@@ -117,7 +118,7 @@ export default function Header({ dark, onToggle, activeItem }: HeaderProps) {
                   }`}
                 >
                   {item.name}
-                </a>
+                </Link>
               </li>
             ))}
           </ul>

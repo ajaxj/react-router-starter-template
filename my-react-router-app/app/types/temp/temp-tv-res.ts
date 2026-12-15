@@ -11,3 +11,4 @@ export interface TempTvRes {
     updated: string;
     movie_id: number;
 }
+

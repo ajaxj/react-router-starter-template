@@ -83,9 +83,13 @@ const recentUpdates = [
 export async function loader({ params }: Route.LoaderArgs) {
 
     const res = await fetch(`${API_ENDPOINTS.MOVIE_DETAIL}/${params.id}`);
-    const json: MovieDetail = await res.json();
-
-    console.log(json)
+    if (!res.ok) {
+        throw new Response(null, { status: res.status, statusText: "影片加载失败" });
+    }
+    const json = (await res.json()) as MovieDetail;
+    if (!json?.movie) {
+        throw new Response(null, { status: 404, statusText: "未找到影片" });
+    }
 
     //延时3秒
     // await new Promise(resolve => setTimeout(resolve, 3000));
@@ -150,7 +154,9 @@ function EpisodeList({ episodes, label }: { episodes: { n: number; href: string 
 export default function MovieDetail({loaderData,
                                     }: Route.ComponentProps) {
 
-    const {movie, temp_tv_res} = loaderData
+    const {movie, res} = loaderData
+    const sources = Object.entries(res ?? {})
+        .filter(([, items]) => Array.isArray(items) && items.length > 0);
 
 
     const [downloadTab, setDownloadTab] = useState<"magnet" | "pan" | "quark">("magnet");
@@ -221,16 +227,24 @@ export default function MovieDetail({loaderData,
                     </div>
                 </div>
 
-                {Object.entries(temp_tv_res).map(([label, items]) => (
-                    <EpisodeList
-                        key={label}
-                        label={label}
-                        episodes={items.map((item, i) => ({
-                            n: parseInt(item.title.replace(/\D/g, ""), 10) || i + 1,
-                            href: item.fetch_url,
-                        }))}
-                    />
-                ))}
+                {sources.length > 0 ? (
+                    sources.map(([label, items]) => (
+                        <EpisodeList
+                            key={label}
+                            label={label}
+                            episodes={items.map((item, i) => ({
+                                n: parseInt(item.title.replace(/\D/g, ""), 10) || i + 1,
+                                href: item.fetch_url,
+                            }))}
+                        />
+                    ))
+                ) : (
+                    <Panel title="播放源">
+                        <p className="py-3 text-center text-xs text-gray-400 dark:text-gray-500 sm:text-sm">
+                            暂无在线播放源
+                        </p>
+                    </Panel>
+                )}
                 {/*<EpisodeList label="云播二" episodes={episodes} />*/}
 
                 <div className="mt-3 rounded-lg bg-white p-3 shadow-sm dark:bg-gray-800 sm:mt-4 sm:p-4">

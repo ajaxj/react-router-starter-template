@@ -205,7 +205,7 @@ function InfoRow({ label, value }: { label: string; value?: string | null }) {
 
 export default function Player({ loaderData }: Route.ComponentProps) {
   const data = loaderData as MovieDetail;
-  const { movie, temp_tv_res: tvRes } = data;
+  const { movie, res: tvRes } = data;
 
   const [searchParams, setSearchParams] = useSearchParams();
   const playerRef = useRef<HTMLDivElement | null>(null);
@@ -217,7 +217,7 @@ export default function Player({ loaderData }: Route.ComponentProps) {
     return s && sources.includes(s) ? s : sources[0] ?? "";
   })();
 
-  const episodes: TempTvRes[] = activeSrc ? tvRes[activeSrc] ?? [] : [];
+  const episodes: TempTvRes[] = activeSrc ? tvRes?.[activeSrc] ?? [] : [];
 
   const activeIdx = (() => {
     const e = searchParams.get("ep");

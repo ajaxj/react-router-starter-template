@@ -5,12 +5,14 @@ import {
   Outlet,
   Scripts,
   ScrollRestoration,
+  useNavigation,
 } from "react-router";
 
 import type { Route } from "./+types/root";
 import "./app.css";
 import Header from "~/components/header";
 import Footer from "~/components/footer";
+import LoadingBar from "~/components/loading-bar";
 import { useTheme } from "~/hooks/use-theme";
 
 export const links: Route.LinksFunction = () => [
@@ -28,18 +30,33 @@ export const links: Route.LinksFunction = () => [
 
 export function Layout({ children }: { children: React.ReactNode }) {
   const { dark, toggle } = useTheme();
+  const navigation = useNavigation();
+  const isNavigating = navigation.state !== "idle";
   return (
     <html lang="en">
       <head>
         <meta charSet="utf-8" />
         <meta name="viewport" content="width=device-width, initial-scale=1" />
+        <script
+          dangerouslySetInnerHTML={{
+            __html:
+              "(function(){try{var t=localStorage.getItem('theme');var d=t==='dark'||(!t&&window.matchMedia('(prefers-color-scheme: dark)').matches);if(d)document.documentElement.classList.add('dark');}catch(e){}})();",
+          }}
+        />
         <Meta />
         <Links />
       </head>
       <body suppressHydrationWarning={true}>
+      <LoadingBar />
       <div className="min-h-screen bg-gray-50 text-gray-800 dark:bg-gray-900 dark:text-gray-100">
         <Header dark={dark} onToggle={toggle} activeItem="首页" />
-        {children}
+        <div
+          className={`transition-opacity duration-150 ${
+            isNavigating ? "opacity-60" : "opacity-100"
+          }`}
+        >
+          {children}
+        </div>
 
         <Footer />
         </div>
