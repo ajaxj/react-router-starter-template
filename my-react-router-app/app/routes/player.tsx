@@ -3,6 +3,7 @@ import { Link, useSearchParams } from "react-router";
 import type { ShouldRevalidateFunctionArgs } from "react-router";
 import type { Route } from "./+types/player";
 
+import LazyImage from "~/components/lazy-image";
 import { API_ENDPOINTS } from "~/lib/api";
 import type { MovieDetail, TempTvRes } from "~/types";
 
@@ -390,10 +391,10 @@ export default function Player({ loaderData }: Route.ComponentProps) {
             <div className="rounded-lg bg-white p-3 shadow-sm dark:bg-gray-800 sm:p-4">
               <div className="flex gap-3">
                 <div className="w-[100px] flex-shrink-0 sm:w-[110px]">
-                  <img
+                  <LazyImage
                     src={movie.img}
                     alt={movie.title}
-                    className="aspect-[5/7] w-full rounded-lg object-cover shadow"
+                    className="aspect-[5/7] w-full rounded-lg shadow"
                   />
                 </div>
                 <ul className="min-w-0 flex-1 space-y-0.5">

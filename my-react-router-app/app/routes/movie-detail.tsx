@@ -2,6 +2,7 @@ import { useState } from "react";
 import type { Route } from "./+types/movie-detail";
 
 import ShowCard from "~/components/show-card";
+import LazyImage from "~/components/lazy-image";
 import {API_ENDPOINTS} from "~/lib/api";
 import type {CategoryItem, MovieDetail, TempMovie} from "~/types";
 
@@ -185,16 +186,16 @@ export default function MovieDetail({loaderData,
 
             <main className="container mx-auto px-2 pt-3 sm:px-4 sm:pt-4">
                 <div className="rounded-lg bg-white p-3 shadow-sm dark:bg-gray-800 sm:p-4">
-                    <div className="flex flex-col gap-4 sm:flex-row">
-                        <div className="mx-auto w-full max-w-[160px] flex-shrink-0 sm:mx-0 sm:w-[25%]">
-                            <img
+                    <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:gap-5">
+                        <div className="mx-auto w-[130px] flex-shrink-0 sm:mx-0 sm:w-[160px] md:w-[180px]">
+                            <LazyImage
                                 src={movie.img}
                                 alt={movie.title}
-                                className="aspect-[5/7] w-full rounded-lg object-cover shadow"
+                                className="aspect-[5/7] w-full rounded-lg shadow"
                             />
                         </div>
 
-                        <div className="flex-1">
+                        <div className="min-w-0 flex-1">
                             <h1 className="mb-2 text-xl font-bold text-gray-800 dark:text-gray-100 sm:text-2xl">
                                 {movie.title}
                                 <span className="ml-2 text-base font-normal text-gray-500 dark:text-gray-400">({movie.years})</span>

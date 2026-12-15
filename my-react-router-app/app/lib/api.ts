@@ -2,9 +2,9 @@
 // serv00 masrtommy
 //https://gin1.zhibo20.com  port:37185
 // export const API_BASE_URL = "https://gin1.zhibo20.com";
-// export const API_BASE_URL = "http://localhost:42106";
+export const API_BASE_URL = "http://localhost:47909";
 // export const API_BASE_URL = "http://gin2.marstommy.serv00.net";
-export const API_BASE_URL = "https://data.zhibo20.com";
+// export const API_BASE_URL = "https://data.zhibo20.com";
 
 
 
